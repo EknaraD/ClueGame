@@ -2,7 +2,7 @@ package clueGame;
 
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.awt.Color;
+import java.awt.*;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -13,7 +13,9 @@ import java.util.Random;
 import java.util.Scanner;
 import java.util.Set;
 
-public class Board {
+import javax.swing.JPanel;
+
+public class Board extends JPanel{
     private static Board theInstance = new Board();
     private BoardCell[][] board;
     private int numRows;
@@ -559,6 +561,38 @@ public class Board {
             index = (index + 1) % players.size();
         }
         return null;
+    }
+
+    @Override
+    public void paintComponent(Graphics g) {
+        super.paintComponent(g);
+
+        // recalculated every time so the board scales when the window is resized
+        int cellSize = Math.min(getWidth() / numColumns, getHeight() / numRows);
+
+        // draw every cell first
+        for (int row = 0; row < numRows; row++) {
+            for (int col = 0; col < numColumns; col++) {
+                board[row][col].draw(g, cellSize);
+            }
+        }
+
+        // draw doors after the cells so neighboring cells don't cover them
+        for (int row = 0; row < numRows; row++) {
+            for (int col = 0; col < numColumns; col++) {
+                board[row][col].drawDoor(g, cellSize);
+            }
+        }
+
+        // draw room names on top of the cells
+        for (Room room : roomMap.values()) {
+            room.drawName(g, cellSize);
+        }
+
+        // draw players last so they sit on top of everything
+        for (Player player : players) {
+            player.draw(g, cellSize);
+        }
     }
 
 }

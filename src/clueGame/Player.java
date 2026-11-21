@@ -1,5 +1,6 @@
 package clueGame;
 import java.awt.Color;
+import java.awt.Graphics;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -82,4 +83,13 @@ public abstract class Player {
         return pickRandom(matchingCards);
     }
 
+    public void draw(Graphics g, int cellSize) {
+        int x = col * cellSize;
+        int y = row * cellSize;
+
+        g.setColor(color);
+        g.fillOval(x, y, cellSize, cellSize);
+        g.setColor(Color.BLACK);
+        g.drawOval(x, y, cellSize, cellSize);
+    }
 }

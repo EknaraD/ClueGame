@@ -2,6 +2,7 @@ package clueGame;
 
 import java.util.HashSet;
 import java.util.Set;
+import java.awt.*;
 
 public class BoardCell {
     private int row;
@@ -135,5 +136,51 @@ public class BoardCell {
 
     public void clearAdjList() {
         adjList.clear();
+    }
+
+    public void draw(Graphics g, int cellSize) {
+        int x = col * cellSize;
+        int y = row * cellSize;
+
+        if (isWalkway()) {
+            g.setColor(Color.YELLOW);
+            g.fillRect(x, y, cellSize, cellSize);
+            g.setColor(Color.BLACK);
+            g.drawRect(x, y, cellSize, cellSize);
+        } else if (isRoom()) {
+            g.setColor(Color.LIGHT_GRAY);
+            g.fillRect(x, y, cellSize, cellSize);
+        } else {
+            g.setColor(Color.BLACK);
+            g.fillRect(x, y, cellSize, cellSize);
+        }
+    }
+
+    public void drawDoor(Graphics g, int cellSize) {
+        if (!isDoorway()) {
+            return;
+        }
+
+        int x = col * cellSize;
+        int y = row * cellSize;
+        int thickness = Math.max(cellSize / 5, 2);
+
+        g.setColor(Color.BLUE);
+        switch (doorDirection) {
+            case UP:
+                g.fillRect(x, y, cellSize, thickness);
+                break;
+            case DOWN:
+                g.fillRect(x, y + cellSize - thickness, cellSize, thickness);
+                break;
+            case LEFT:
+                g.fillRect(x, y, thickness, cellSize);
+                break;
+            case RIGHT:
+                g.fillRect(x + cellSize - thickness, y, thickness, cellSize);
+                break;
+            default:
+                break;
+        }
     }
 }
