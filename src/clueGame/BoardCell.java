@@ -183,4 +183,58 @@ public class BoardCell {
                 break;
         }
     }
+
+    public void draw(Graphics g, int cWidth, int cHeight) {
+
+        int x = col * cWidth;
+        int y = row * cHeight;
+
+        //new color for walkways :D
+        Color lightBlue = new Color(93, 203, 255);
+
+        //background color based on cell type
+        if (isWalkway()) {
+            g.setColor(lightBlue);
+        } else if (initial == 'X') {
+            g.setColor(Color.BLACK);
+        } else {
+            g.setColor(Color.LIGHT_GRAY);
+        }
+
+        g.fillRect(x, y, cWidth, cHeight);
+
+        //black border around cell
+        g.setColor(Color.BLACK);
+        g.drawRect(x, y, cWidth, cHeight);
+
+        //blue door indicator
+        if (isDoorway()) {
+            Graphics2D g2 = (Graphics2D) g;
+            g2.setColor(Color.BLUE);
+            g2.setStroke(new BasicStroke(4));
+
+            switch (doorDirection) {
+                case UP:
+                    g2.drawLine(x, y, x + cWidth, y);
+                    break;
+
+                case DOWN:
+                    g2.drawLine(x, y + cHeight, x + cWidth, y + cHeight);
+                    break;
+
+                case LEFT:
+                    g2.drawLine(x, y, x, y + cHeight);
+                    break;
+
+                case RIGHT:
+                    g2.drawLine(x + cWidth, y, x + cWidth, y + cHeight);
+                    break;
+
+                default:
+                    break;
+            }
+            //reset drawing thickness
+            g2.setStroke(new BasicStroke(1));
+        }
+    }
 }

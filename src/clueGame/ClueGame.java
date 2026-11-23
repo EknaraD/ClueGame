@@ -1,23 +1,25 @@
 package clueGame;
-
 import java.awt.BorderLayout;
-
 import javax.swing.JFrame;
 
-/**
- * Main window for the Clue game. Holds the board in the center,
- * the game control panel on the bottom, and the known cards panel on the right.
- */
 public class ClueGame extends JFrame {
 
-    public ClueGame(Board board) {
-        setTitle("Clue Game");
-        setSize(900, 900);
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setLayout(new BorderLayout());
+    private Board board;
+    private BoardPanel boardPanel;
+    private GameControlPanel controlPanel;
+    private KnownCardsPanel knownCardsPanel;
 
-        // find the human player for the known cards panel
+    public ClueGame() {
+
+        board = Board.getInstance();
+
+        //load board and game information
+        board.setConfigFiles("ClueLayout.csv", "ClueSetup.txt");
+        board.initialize();
+
+        //find human player
         Player human = null;
+
         for (Player player : board.getPlayers()) {
             if (player instanceof HumanPlayer) {
                 human = player;
@@ -25,21 +27,31 @@ public class ClueGame extends JFrame {
             }
         }
 
-        GameControlPanel controlPanel = new GameControlPanel();
-        KnownCardsPanel cardsPanel = new KnownCardsPanel(human, board.getPlayers());
+        if (human == null) {
+            throw new IllegalStateException("No human player found!");
+        }
 
-        add(board, BorderLayout.CENTER);
+        //create panels
+        boardPanel = new BoardPanel();
+        controlPanel = new GameControlPanel();
+        knownCardsPanel = new KnownCardsPanel(human, board.getPlayers());
+
+        //JFrame setup
+        setTitle("Clue Game - CSCI306");
+        setSize(1000, 750);
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setLayout(new BorderLayout());
+
+        //add panels
+        add(boardPanel, BorderLayout.CENTER);
+        add(knownCardsPanel, BorderLayout.EAST);
         add(controlPanel, BorderLayout.SOUTH);
-        add(cardsPanel, BorderLayout.EAST);
+
+        setLocationRelativeTo(null);
+        setVisible(true);
     }
 
     public static void main(String[] args) {
-        Board board = Board.getInstance();
-        board.setConfigFiles("ClueLayout.csv", "ClueSetup.txt");
-        board.initialize();
-
-        ClueGame game = new ClueGame(board);
-        game.setLocationRelativeTo(null);
-        game.setVisible(true);
+        ClueGame game = new ClueGame();
     }
 }
