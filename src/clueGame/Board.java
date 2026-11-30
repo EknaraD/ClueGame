@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Scanner;
 import java.util.Set;
+import javax.swing.JOptionPane;
 
 import javax.swing.JPanel;
 
@@ -32,7 +33,15 @@ public class Board extends JPanel{
     private Solution theAnswer;
 
 
-    private Random random = new Random();
+    private static final boolean DEBUG_FIXED_SEED = false;
+    private Random random = DEBUG_FIXED_SEED ? new Random(306) : new Random();
+    private int currentPlayerIndex = -1;
+    private int currentRoll;
+    private boolean humanFinished = true;
+    private BoardPanel boardPanel;
+    private GameControlPanel controlPanel;
+
+
     private Board() {
         roomMap = new HashMap<>();
         targets = new HashSet<>();
@@ -40,9 +49,22 @@ public class Board extends JPanel{
         deck = new ArrayList<>();
     }
 
-    public static Board getInstance() {
-        return theInstance;
-    }
+    public static Board getInstance() {return theInstance;}
+    public BoardCell getCell(int row, int col) { return board[row][col];}
+    public int getNumRows() {return numRows;}
+    public int getNumColumns() {return numColumns;}
+    public Room getRoom(char initial) {return roomMap.get(initial);}
+    public Room getRoom(BoardCell cell) {return roomMap.get(cell.getInitial());}
+    public Map<Character, Room> getRoomMap() {return roomMap;}
+    public Set<BoardCell> getTargets() {return targets;}
+    public ArrayList<Player> getPlayers() {return players;}
+    public ArrayList<Card> getDeck() {return deck;}
+    public Solution getSolution() {return theAnswer;}
+    // lets tests use a known answer instead of the random one from deal()
+    public void setSolution(Solution solution) {this.theAnswer = solution;}
+    // lets tests use a small set of players with known hands
+    public void setPlayers(ArrayList<Player> players) {this.players = players;}
+    public Player getCurrentPlayer() {return currentPlayerIndex < 0 ? null : players.get(currentPlayerIndex);}
 
     public void setConfigFiles(String layout, String setup) {
         layoutConfigFile = layout;
@@ -450,34 +472,9 @@ public class Board extends JPanel{
         }
     }
 
-    public BoardCell getCell(int row, int col) {
-        return board[row][col];
-    }
-
-    public int getNumRows() {
-        return numRows;
-    }
-
-    public int getNumColumns() {
-        return numColumns;
-    }
-
-    public Room getRoom(char initial) {
-        return roomMap.get(initial);
-    }
-
-    public Room getRoom(BoardCell cell) {
-        return roomMap.get(cell.getInitial());
-    }
-
-    public Map<Character, Room> getRoomMap() {
-        return roomMap;
-    }
 
     //adjacencies are built once in calcAdjacencies()
-    public Set<BoardCell> getAdjList(int row, int col) {
-        return getCell(row, col).getAdjList();
-    }
+    public Set<BoardCell> getAdjList(int row, int col) {return getCell(row, col).getAdjList();}
 
     public void calcTargets(BoardCell startCell, int pathLength) {
         targets = new HashSet<>();
@@ -516,36 +513,8 @@ public class Board extends JPanel{
         }
     }
 
-    public Set<BoardCell> getTargets() {
-        return targets;
-    }
-
-    public ArrayList<Player> getPlayers() {
-        return players;
-    }
-
-    public ArrayList<Card> getDeck() {
-        return deck;
-    }
-
-    public Solution getSolution() {
-        return theAnswer;
-    }
-
-    // lets tests use a known answer instead of the random one from deal()
-    public void setSolution(Solution solution) {
-        this.theAnswer = solution;
-    }
-
-    // lets tests use a small set of players with known hands
-    public void setPlayers(ArrayList<Player> players) {
-        this.players = players;
-    }
-
     // true only if the room, person and weapon all match the solution
-    public boolean checkAccusation(Solution accusation) {
-        return theAnswer.getPerson().equals(accusation.getPerson()) && theAnswer.getRoom().equals(accusation.getRoom()) && theAnswer.getWeapon().equals(accusation.getWeapon()) ? true : false;
-    }
+    public boolean checkAccusation(Solution accusation) {return theAnswer.getPerson().equals(accusation.getPerson()) && theAnswer.getRoom().equals(accusation.getRoom()) && theAnswer.getWeapon().equals(accusation.getWeapon()) ? true : false;}
 
     // ask each player after the suggester, in order, to disprove the suggestion
     public Card handleSuggestion(Solution suggestion, Player suggester) {
@@ -592,6 +561,164 @@ public class Board extends JPanel{
         // draw players last so they sit on top of everything
         for (Player player : players) {
             player.draw(g, cellSize);
+        }
+    }
+
+    // gives the board the panels it needs to update during play
+    public void setGamePanels(BoardPanel boardPanel, GameControlPanel controlPanel) {
+        this.boardPanel = boardPanel;
+        this.controlPanel = controlPanel;
+    }
+    
+    // called once after the splash screen closes: marks start cells and runs the human's first turn
+    public void startGame() {
+        for (Player player : players) {
+            getCell(player.getRow(), player.getColumn()).setOccupied(true);
+        }
+
+        // start one before the human so nextTurn() lands on the human
+        int humanIndex = 0;
+        for (int i = 0; i < players.size(); i++) {
+            if (players.get(i) instanceof HumanPlayer) {
+                humanIndex = i;
+                break;
+            }
+        }
+        currentPlayerIndex = (humanIndex - 1 + players.size()) % players.size();
+        humanFinished = true;
+        nextTurn();
+    }
+
+    // handles the NEXT! button: advances to the next player and processes their turn
+    public void nextTurn() {
+        // the game does not advance until the human has moved
+        if (!humanFinished) {
+            JOptionPane.showMessageDialog(null, "Please finish your turn first!", "Not so fast",
+                    JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        currentPlayerIndex = (currentPlayerIndex + 1) % players.size();
+        Player current = players.get(currentPlayerIndex);
+
+        // roll the die and find where this player can go
+        currentRoll = random.nextInt(6) + 1;
+        calcTargets(getCell(current.getRow(), current.getColumn()), currentRoll);
+
+        if (controlPanel != null) {
+            controlPanel.setTurn(current, currentRoll);
+        }
+
+        if (current instanceof HumanPlayer) {
+            processHumanTurn();
+        } else {
+            processComputerTurn((ComputerPlayer) current);
+        }
+
+        repaintBoard();
+    }
+
+    // human turn: highlight the targets and wait for a click on the board
+    private void processHumanTurn() {
+        if (targets.isEmpty()) {
+            // stuck: tell the player and let them press NEXT!
+            JOptionPane.showMessageDialog(null, "You have no available moves this turn.",
+                    "No moves", JOptionPane.INFORMATION_MESSAGE);
+            humanFinished = true;
+            return;
+        }
+        humanFinished = false;
+        setTargetHighlights(true);
+    }
+
+    // computer turn: accusation check, move, then suggestion
+    private void processComputerTurn(ComputerPlayer computer) {
+        // TODO (next assignment): make an accusation here if the computer is ready
+
+        BoardCell target = computer.selectTarget(targets);
+        if (target != null) {
+            movePlayer(computer, target);
+        }
+        // if target is null the computer is blocked in and stays put
+
+        // TODO (next assignment): make a suggestion if the computer is now in a room
+    }
+
+    // handles a click on the board at (row, col)
+    public void handleBoardClick(int row, int col) {
+        // clicks outside the human's move are ignored with a message
+        if (currentPlayerIndex < 0 || humanFinished
+                || !(players.get(currentPlayerIndex) instanceof HumanPlayer)) {
+            JOptionPane.showMessageDialog(null, "It is not your turn to move.", "Wait",
+                    JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+
+        BoardCell clicked = getCell(row, col);
+
+        // clicking anywhere in a room means the room (its center is the real target)
+        if (clicked.isRoom()) {
+            Room room = getRoom(clicked);
+            if (room != null && room.getCenterCell() != null) {
+                clicked = room.getCenterCell();
+            }
+        }
+
+        if (!targets.contains(clicked)) {
+            JOptionPane.showMessageDialog(null, "That is not a valid target.", "Invalid move",
+                    JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        movePlayer(players.get(currentPlayerIndex), clicked);
+        setTargetHighlights(false);
+        humanFinished = true;
+
+        // TODO (next assignment): if the human entered a room, let them make a suggestion
+
+        repaintBoard();
+    }
+
+    // moves a player and keeps the occupied flags correct
+    public void movePlayer(Player player, BoardCell target) {
+        getCell(player.getRow(), player.getColumn()).setOccupied(false);
+        player.setLocation(target.getRow(), target.getCol());
+        target.setOccupied(true);
+
+        // another player may still be in the room we just left
+        for (Player other : players) {
+            getCell(other.getRow(), other.getColumn()).setOccupied(true);
+        }
+    }
+
+    // turns highlighting on or off for the current targets (whole room for room targets)
+    private void setTargetHighlights(boolean on) {
+        for (int row = 0; row < numRows; row++) {
+            for (int col = 0; col < numColumns; col++) {
+                board[row][col].setHighlighted(false);
+            }
+        }
+        if (!on) {
+            return;
+        }
+        for (BoardCell target : targets) {
+            if (target.isRoomCenter()) {
+                for (int row = 0; row < numRows; row++) {
+                    for (int col = 0; col < numColumns; col++) {
+                        if (board[row][col].getInitial() == target.getInitial()) {
+                            board[row][col].setHighlighted(true);
+                        }
+                    }
+                }
+            } else {
+                target.setHighlighted(true);
+            }
+        }
+    }
+
+    private void repaintBoard() {
+        if (boardPanel != null) {
+            boardPanel.repaint();
         }
     }
 
