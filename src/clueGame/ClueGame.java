@@ -1,4 +1,5 @@
 package clueGame;
+
 import java.awt.BorderLayout;
 import javax.swing.JFrame;
 
@@ -28,7 +29,7 @@ public class ClueGame extends JFrame {
         }
 
         if (human == null) {
-            throw new IllegalStateException("No human player found!");
+            throw new IllegalStateException("No human player found");
         }
 
         //create panels
@@ -37,7 +38,7 @@ public class ClueGame extends JFrame {
         knownCardsPanel = new KnownCardsPanel(human, board.getPlayers());
 
         //JFrame setup
-        setTitle("Clue Game - CSCI306");
+        setTitle("ClueGame - CSCI306");
         setSize(1000, 750);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLayout(new BorderLayout());

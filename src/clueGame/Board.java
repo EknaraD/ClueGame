@@ -294,7 +294,6 @@ public class Board extends JPanel{
 
     // Checks whether the deck contains a card of a certain type
     private boolean hasCardType(CardType type) {
-
         for (Card card : deck) {
             if (card.getCardType() == type) {
                 return true;
@@ -318,8 +317,7 @@ public class Board extends JPanel{
         return matchingCards.get(random.nextInt(matchingCards.size()));
     }
 
-    public void loadLayoutConfig()
-            throws BadConfigFormatException, FileNotFoundException {
+    public void loadLayoutConfig() throws BadConfigFormatException, FileNotFoundException {
 
         List<String[]> rows = new ArrayList<>();
 
@@ -336,55 +334,40 @@ public class Board extends JPanel{
         scanner.close();
 
         if (rows.isEmpty()) {
-            throw new BadConfigFormatException(
-                "layout file is empty");
+            throw new BadConfigFormatException("Layout file is empty");
         }
 
         numRows = rows.size();
         numColumns = rows.get(0).length;
 
         if (numColumns == 0) {
-            throw new BadConfigFormatException(
-                "layout file doesn't have columns");
+            throw new BadConfigFormatException("Layout file doesn't have columns");
         }
 
         board = new BoardCell[numRows][numColumns];
 
-        //every row has the same number of columns?
+        //board layout validation and initialization
         for (int row = 0; row < numRows; row++) {
+            //every row has the same number of columns?
             if (rows.get(row).length != numColumns) {
-                throw new BadConfigFormatException(
-                    "inconsistent number of columns in layout file");
+                throw new BadConfigFormatException("Inconsistent number of columns in layout file");
             }
-        }
-
-        //make all board cells
-        for (int row = 0; row < numRows; row++) {
+            
             for (int col = 0; col < numColumns; col++) {
+                //make all board cells
                 String value = rows.get(row)[col].trim();
-
                 if (value.isEmpty()) {
-                    throw new BadConfigFormatException(
-                        "Empty cell at row " + row + ", column " + col);
+                    throw new BadConfigFormatException("Empty cell at row " + row + ", column " + col);
                 }
-
                 char initial = value.charAt(0);
-
                 if (!roomMap.containsKey(initial)) {
-                    throw new BadConfigFormatException(
-                        "Layout contains an undefined initial: " + initial);
+                    throw new BadConfigFormatException("Layout contains an undefined initial: " + initial);
                 }
-
                 board[row][col] = new BoardCell(row, col, value);
-            }
-        }
-
-        //find room centers and label cells
-        for (int row = 0; row < numRows; row++) {
-            for (int col = 0; col < numColumns; col++) {
+                
+                //find room centers and label cells
                 BoardCell cell = board[row][col];
                 Room room = roomMap.get(cell.getInitial());
-                
                 if (cell.isRoomCenter()) {
                     room.setCenterCell(cell);
                 }
