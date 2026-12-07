@@ -6,8 +6,22 @@ import java.util.List;
 import java.util.Set;
 
 public class ComputerPlayer extends Player {
+
+    // a suggestion no one could disprove; the computer accuses with it on its next turn
+    private Solution pendingAccusation;
+
+
     public ComputerPlayer(String name, Color color, int row, int col){
         super(name, color, row, col);
+        this.pendingAccusation = null;
+    }
+
+    public Solution getPendingAccusation() {
+        return pendingAccusation;
+    }
+
+    public void setPendingAccusation(Solution pendingAccusation) {
+        this.pendingAccusation = pendingAccusation;
     }
 
     // suggests the room the player is in, plus a random person and weapon it hasn't seen

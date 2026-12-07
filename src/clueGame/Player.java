@@ -17,6 +17,7 @@ public abstract class Player {
     private ArrayList<Card> hand;
     private Set<Card> seenCards;
     private Random random;
+    private boolean movedBySuggestion;
 
     public Player(String name, Color color, int row, int col){
         this.name = name;
@@ -26,6 +27,7 @@ public abstract class Player {
         this.hand = new ArrayList<>();
         this.seenCards = new HashSet<>();
         random = new Random();
+        this.movedBySuggestion = false;
     }
 
     public String getName(){
@@ -58,6 +60,21 @@ public abstract class Player {
 
     public Set<Card> getSeenCards() {
         return seenCards;
+    }
+
+    public void setLocation(int row, int col) {
+        this.row = row;
+        this.col = col;
+    }
+
+    // true if another player's suggestion pulled this player into a room since their last turn
+    // (lets them stay in that room on their next turn)
+    public boolean wasMovedBySuggestion() {
+        return movedBySuggestion;
+    }
+
+    public void setMovedBySuggestion(boolean movedBySuggestion) {
+        this.movedBySuggestion = movedBySuggestion;
     }
 
     public void updateSeen(Card seenCard) {

@@ -69,7 +69,7 @@ public class GameControlPanel extends JPanel {
         bottomPanel.setLayout(new GridLayout(1, 2));
 
         // Guess section
-        JPanel guessPanel = new JPanel();
+        JPanel guessPanel = new JPanel(new GridLayout(1, 1));
         guessPanel.setBorder(new TitledBorder(new EtchedBorder(), "Guess"));
 
         theGuess = new JTextField();
@@ -78,7 +78,7 @@ public class GameControlPanel extends JPanel {
         guessPanel.add(theGuess);
 
         // Guess result section
-        JPanel resultPanel = new JPanel();
+        JPanel resultPanel = new JPanel(new GridLayout(1, 1));
         resultPanel.setBorder(new TitledBorder(new EtchedBorder(), "Guess Result"));
 
         theGuessResult = new JTextField();
@@ -115,6 +115,18 @@ public class GameControlPanel extends JPanel {
         } else {
             theGuessResult.setText(result);
         }
+    }
+
+    // shows the guess with the suggesting player's color behind it
+    public void setGuess(String guess, Color color) {
+        setGuess(guess);
+        theGuess.setBackground(color == null ? Color.WHITE : color);
+    }
+
+    // shows the result with the disproving player's color (white if no one disproved)
+    public void setGuessResult(String result, Color color) {
+        setGuessResult(result);
+        theGuessResult.setBackground(color == null ? Color.WHITE : color);
     }
 
     //Main to test the panel

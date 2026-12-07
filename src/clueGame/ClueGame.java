@@ -2,6 +2,7 @@ package clueGame;
 
 import java.awt.BorderLayout;
 import javax.swing.JFrame;
+import javax.swing.JOptionPane;
 
 public class ClueGame extends JFrame {
 
@@ -48,8 +49,20 @@ public class ClueGame extends JFrame {
         add(knownCardsPanel, BorderLayout.EAST);
         add(controlPanel, BorderLayout.SOUTH);
 
+        //let the board update these panels during play
+        board.setGamePanels(boardPanel, controlPanel);
+        board.setKnownCardsPanel(knownCardsPanel);
+
         setLocationRelativeTo(null);
         setVisible(true);
+
+        //splash screen (blocks until the user clicks OK)
+        JOptionPane.showMessageDialog(this,
+                "You are " + human.getName() + ".\nCan you find the solution\nbefore the Computer players?",
+                "Welcome to Clue", JOptionPane.INFORMATION_MESSAGE);
+
+        //once the splash closes, process the first (human) turn
+        board.startGame();
     }
 
     public static void main(String[] args) {

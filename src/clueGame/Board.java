@@ -41,6 +41,16 @@ public class Board extends JPanel{
     private BoardPanel boardPanel;
     private GameControlPanel controlPanel;
 
+    private KnownCardsPanel knownCardsPanel;
+
+    // the player who disproved the most recent suggestion (null if no one could)
+    private Player lastDisprover;
+    // true from the start of the human's turn until they move (accusations allowed then)
+    private boolean humanCanAccuse = false;
+
+    // set once someone makes an accusation; stops all further play
+    private boolean gameOver = false;
+
 
     private Board() {
         roomMap = new HashMap<>();
@@ -77,6 +87,12 @@ public class Board extends JPanel{
             targets.clear();
             players.clear();
             deck.clear();
+
+            // reset game flow state (Board is a singleton, so it outlives one game)
+            currentPlayerIndex = -1;
+            humanFinished = true;
+            humanCanAccuse = false;
+            gameOver = false;
 
             loadSetupConfig();
             loadLayoutConfig();
@@ -501,18 +517,114 @@ public class Board extends JPanel{
 
     // ask each player after the suggester, in order, to disprove the suggestion
     public Card handleSuggestion(Solution suggestion, Player suggester) {
+        lastDisprover = null;
         int suggesterIndex = players.indexOf(suggester);
         int index = (suggesterIndex + 1) % players.size();
 
-        // ask each player after the suggester in order, stopping when we get back to the suggester
         while (index != suggesterIndex) {
             Card matchingCard = players.get(index).disproveSuggestion(suggestion);
             if (matchingCard != null) {
+                lastDisprover = players.get(index);
                 return matchingCard;
             }
             index = (index + 1) % players.size();
         }
         return null;
+    }
+
+    public void makeAccusation(Player accuser, Solution accusation) {
+        boolean correct = checkAccusation(accusation);
+        gameOver = true;
+        humanCanAccuse = false;
+        setTargetHighlights(false);
+
+        String message = accuser.getName() + " accuses " + accusation.getPerson().getCardName()
+                + " in the " + accusation.getRoom().getCardName()
+                + " with the " + accusation.getWeapon().getCardName() + ".\n\n";
+        if (correct) {
+            message += "That is correct! " + accuser.getName() + " wins!";
+        } else {
+            message += "That is not correct. " + accuser.getName() + " loses!\n"
+                    + "The answer was " + theAnswer.getPerson().getCardName()
+                    + " in the " + theAnswer.getRoom().getCardName()
+                    + " with the " + theAnswer.getWeapon().getCardName() + ".";
+        }
+
+        showMessage(message, "Game Over");
+
+        // close the game once the player has read the result
+        if (!GraphicsEnvironment.isHeadless()) {
+            System.exit(0);
+        }
+    }
+
+    // shows a dialog, or prints to the console when there is no screen (automated runs)
+    private void showMessage(String message, String title) {
+        if (GraphicsEnvironment.isHeadless()) {
+            System.out.println(title + ": " + message);
+        } else {
+            JOptionPane.showMessageDialog(null, message, title, JOptionPane.INFORMATION_MESSAGE);
+        }
+    }
+
+    public boolean isGameOver() {
+        return gameOver;
+    }
+
+    public Card processSuggestion(Solution suggestion, Player suggester) {
+        // 1. move the suggested person into the suggester's room
+        BoardCell roomCenter = getRoom(getCell(suggester.getRow(), suggester.getColumn())).getCenterCell();
+        for (Player player : players) {
+            if (player.getName().equals(suggestion.getPerson().getCardName()) && player != suggester) {
+                movePlayer(player, roomCenter);
+                player.setMovedBySuggestion(true); // they may stay in this room next turn
+                break;
+            }
+        }
+
+        // 2. ask the other players to disprove it (uses the tested handleSuggestion)
+        Card disproveCard = handleSuggestion(suggestion, suggester);
+
+        // 3. the suggester now knows this card
+        if (disproveCard != null) {
+            suggester.updateSeen(disproveCard);
+        }
+
+        // 4. show the guess and the result in the control panel
+        if (controlPanel != null) {
+            String guess = suggestion.getPerson().getCardName() + ", "
+                    + suggestion.getRoom().getCardName() + ", "
+                    + suggestion.getWeapon().getCardName();
+            controlPanel.setGuess(guess, suggester.getColor());
+
+            if (disproveCard == null) {
+                controlPanel.setGuessResult("No new clue", null);
+            } else if (suggester instanceof HumanPlayer) {
+                // human sees the card and who showed it
+                controlPanel.setGuessResult(disproveCard.getCardName() + " (from "
+                        + lastDisprover.getName() + ")", lastDisprover.getColor());
+            } else {
+                // computer: hide the card, only say who disproved it
+                controlPanel.setGuessResult("Suggestion disproven by "
+                        + lastDisprover.getName(), lastDisprover.getColor());
+            }
+        }
+
+        // 5. refresh the human's known cards if they just saw a new card
+        if (disproveCard != null && suggester instanceof HumanPlayer && knownCardsPanel != null) {
+            knownCardsPanel.updatePanels();
+        }
+
+        repaintBoard();
+        return disproveCard;
+    }
+
+    public void setKnownCardsPanel(KnownCardsPanel knownCardsPanel) {
+        this.knownCardsPanel = knownCardsPanel;
+    }
+
+    public Player getLastDisprover() {
+        return lastDisprover;
     }
 
     @Override
@@ -573,7 +685,11 @@ public class Board extends JPanel{
     }
 
     // handles the NEXT! button: advances to the next player and processes their turn
-    public void nextTurn() {
+        public void nextTurn() {
+        if (gameOver) {
+            return;
+        }
+
         // the game does not advance until the human has moved
         if (!humanFinished) {
             JOptionPane.showMessageDialog(null, "Please finish your turn first!", "Not so fast",
@@ -586,7 +702,14 @@ public class Board extends JPanel{
 
         // roll the die and find where this player can go
         currentRoll = random.nextInt(6) + 1;
-        calcTargets(getCell(current.getRow(), current.getColumn()), currentRoll);
+        BoardCell start = getCell(current.getRow(), current.getColumn());
+        calcTargets(start, currentRoll);
+
+        // rule: a player pulled into a room by a suggestion may stay there this turn
+        if (current.wasMovedBySuggestion() && start.isRoomCenter()) {
+            targets.add(start);
+        }
+        current.setMovedBySuggestion(false);
 
         if (controlPanel != null) {
             controlPanel.setTurn(current, currentRoll);
@@ -600,9 +723,10 @@ public class Board extends JPanel{
 
         repaintBoard();
     }
-
     // human turn: highlight the targets and wait for a click on the board
     private void processHumanTurn() {
+        // the human may accuse at the start of their turn, before moving
+        humanCanAccuse = true;
         if (targets.isEmpty()) {
             // stuck: tell the player and let them press NEXT!
             JOptionPane.showMessageDialog(null, "You have no available moves this turn.",
@@ -616,19 +740,59 @@ public class Board extends JPanel{
 
     // computer turn: accusation check, move, then suggestion
     private void processComputerTurn(ComputerPlayer computer) {
-        // TODO (next assignment): make an accusation here if the computer is ready
-
-        BoardCell target = computer.selectTarget(targets);
-        if (target != null) {
-            movePlayer(computer, target);
+        // 1. accuse first if last turn's suggestion could not be disproved
+        if (computer.getPendingAccusation() != null) {
+            makeAccusation(computer, computer.getPendingAccusation());
+            return;
         }
-        // if target is null the computer is blocked in and stays put
 
-        // TODO (next assignment): make a suggestion if the computer is now in a room
+        // 2. move (target is null if the computer is blocked in, so it stays put)
+        BoardCell target = computer.selectTarget(targets);
+        if (target == null) {
+            return;
+        }
+        movePlayer(computer, target);
+
+        // 3. entered (or stayed in) a room: make a suggestion
+        if (target.isRoomCenter()) {
+            Solution suggestion = computer.createSuggestion();
+            Card disproveCard = processSuggestion(suggestion, computer);
+
+            // no one disproved it, and the room card isn't in the computer's own hand,
+            // so all three cards must be the answer: accuse next turn
+            if (disproveCard == null && !computer.getHand().contains(suggestion.getRoom())) {
+                computer.setPendingAccusation(suggestion);
+            }
+        }
+    }
+
+    // handles the Make Accusation button (human only, at the start of their turn)
+    public void handleAccusationButton() {
+        if (gameOver) {
+            return;
+        }
+        if (!(getCurrentPlayer() instanceof HumanPlayer) || !humanCanAccuse) {
+            JOptionPane.showMessageDialog(null,
+                    "You can only make an accusation at the beginning of your turn.",
+                    "Not your turn", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        SuggestionDialog dialog = new SuggestionDialog("Make an Accusation", null, deck);
+        dialog.setVisible(true); // modal: waits here until Submit or Cancel
+
+        Solution accusation = dialog.getSolution();
+        if (accusation == null) {
+            return; // cancelled, no penalty
+        }
+        makeAccusation(getCurrentPlayer(), accusation);
     }
 
     // handles a click on the board at (row, col)
     public void handleBoardClick(int row, int col) {
+        if (gameOver) {
+            return;
+        }
         // clicks outside the human's move are ignored with a message
         if (currentPlayerIndex < 0 || humanFinished
                 || !(players.get(currentPlayerIndex) instanceof HumanPlayer)) {
@@ -653,13 +817,23 @@ public class Board extends JPanel{
             return;
         }
 
-        movePlayer(players.get(currentPlayerIndex), clicked);
+        Player human = players.get(currentPlayerIndex);
+        movePlayer(human, clicked);
         setTargetHighlights(false);
         humanFinished = true;
-
-        // TODO (next assignment): if the human entered a room, let them make a suggestion
-
+        humanCanAccuse = false; // moving ends the chance to accuse this turn
         repaintBoard();
+
+        // entered (or stayed in) a room: ask for a suggestion
+        if (clicked.isRoomCenter()) {
+            SuggestionDialog dialog = new SuggestionDialog("Make a Suggestion", getRoom(clicked), deck);
+            dialog.setVisible(true); // modal: waits here until Submit or Cancel
+
+            Solution suggestion = dialog.getSolution();
+            if (suggestion != null) {
+                processSuggestion(suggestion, human);
+            }
+        }
     }
 
     // moves a player and keeps the occupied flags correct
