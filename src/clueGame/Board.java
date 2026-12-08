@@ -747,6 +747,10 @@ public class Board extends JPanel{
         }
 
         // 2. move (target is null if the computer is blocked in, so it stays put)
+        if (targets.isEmpty()) {
+            return;
+        }
+
         BoardCell target = computer.selectTarget(targets);
         if (target == null) {
             return;

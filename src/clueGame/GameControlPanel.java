@@ -1,4 +1,3 @@
-
 package clueGame;
 
 import java.awt.Color;
@@ -19,52 +18,55 @@ public class GameControlPanel extends JPanel {
     private JTextField theGuess;
     private JTextField theGuessResult;
 
-    // Constructor for the panel
+    private JButton accusation;
+    private JButton next;
+
     public GameControlPanel() {
 
-        // Main panel: 2 rows
         setLayout(new GridLayout(2, 1));
 
-        //TOP ROW:
+        // TOP ROW
         JPanel topPanel = new JPanel();
         topPanel.setLayout(new GridLayout(1, 4));
 
-        // First section: Whose turn?
+        // Whose turn?
         JPanel turnPanel = new JPanel();
         turnPanel.setLayout(new GridLayout(2, 1));
 
         JLabel turnLabel = new JLabel("Whose turn?");
         theTurn = new JTextField();
-
         theTurn.setEditable(false);
 
         turnPanel.add(turnLabel);
         turnPanel.add(theTurn);
 
-        // Second section: Roll
+        // Roll
         JPanel rollPanel = new JPanel();
         rollPanel.setLayout(new GridLayout(1, 2));
 
         JLabel rollLabel = new JLabel("Roll:");
         theRoll = new JTextField();
-
         theRoll.setEditable(false);
 
         rollPanel.add(rollLabel);
         rollPanel.add(theRoll);
 
-        // Third section: Make accusation button
-        JButton accusation = new JButton("Make Accusation");
+        // Make Accusation button
+        accusation = new JButton("Make Accusation");
 
-        // Fourth section: Next button
-        JButton next = new JButton("NEXT!");
+        accusation.addActionListener(e -> {Board.getInstance().handleAccusationButton();});
+
+        // NEXT button
+        next = new JButton("NEXT!");
+
+        next.addActionListener(e -> {Board.getInstance().nextTurn();});
 
         topPanel.add(turnPanel);
         topPanel.add(rollPanel);
         topPanel.add(accusation);
         topPanel.add(next);
 
-        //BOTTOM ROW:
+        // BOTTOM ROW
         JPanel bottomPanel = new JPanel();
         bottomPanel.setLayout(new GridLayout(1, 2));
 
@@ -89,7 +91,6 @@ public class GameControlPanel extends JPanel {
         bottomPanel.add(guessPanel);
         bottomPanel.add(resultPanel);
 
-        // Add both main rows
         add(topPanel);
         add(bottomPanel);
     }
@@ -101,6 +102,7 @@ public class GameControlPanel extends JPanel {
         theRoll.setText(Integer.toString(roll));
     }
 
+    // Updates the guess
     public void setGuess(String guess) {
         if (guess == null) {
             theGuess.setText("");
@@ -109,6 +111,7 @@ public class GameControlPanel extends JPanel {
         }
     }
 
+    // Updates the guess result
     public void setGuessResult(String result) {
         if (result == null) {
             theGuessResult.setText("");
@@ -117,19 +120,19 @@ public class GameControlPanel extends JPanel {
         }
     }
 
-    // shows the guess with the suggesting player's color behind it
+    // Shows the guess with the suggesting player's color
     public void setGuess(String guess, Color color) {
         setGuess(guess);
         theGuess.setBackground(color == null ? Color.WHITE : color);
     }
 
-    // shows the result with the disproving player's color (white if no one disproved)
+    // Shows the result with the disproving player's color
     public void setGuessResult(String result, Color color) {
         setGuessResult(result);
         theGuessResult.setBackground(color == null ? Color.WHITE : color);
     }
 
-    //Main to test the panel
+    // Main to test the panel
     public static void main(String[] args) {
 
         GameControlPanel panel = new GameControlPanel();
@@ -140,8 +143,8 @@ public class GameControlPanel extends JPanel {
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         frame.setVisible(true);
 
-        // Test filling in the data
         panel.setTurn(new ComputerPlayer("Grace Loop", Color.BLUE, 0, 18), 5);
+
         panel.setGuess("I have no guess!");
         panel.setGuessResult("So you have nothing?");
     }
