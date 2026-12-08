@@ -5,6 +5,7 @@ import java.util.Set;
 import java.awt.*;
 
 public class BoardCell {
+
     private int row;
     private int col;
     private char initial;
@@ -15,8 +16,10 @@ public class BoardCell {
     private Set<BoardCell> adjList;
 
     private boolean occupied;
+    private boolean highlighted;
 
     public BoardCell(int row, int col, String value) {
+
         this.row = row;
         this.col = col;
 
@@ -26,10 +29,12 @@ public class BoardCell {
         roomCenter = false;
         secretPassage = ' ';
         occupied = false;
+        highlighted = false;
 
         adjList = new HashSet<>();
 
         if (value.length() > 1) {
+
             char symbol = value.charAt(1);
 
             if (symbol == '#') {
@@ -44,7 +49,7 @@ public class BoardCell {
                 doorDirection = DoorDirection.LEFT;
             } else if (symbol == '>') {
                 doorDirection = DoorDirection.RIGHT;
-            } else if(Character.isLetter(symbol)){
+            } else if (Character.isLetter(symbol)) {
                 secretPassage = symbol;
             }
         }
@@ -126,6 +131,16 @@ public class BoardCell {
         this.occupied = occupied;
     }
 
+    // Checks whether this cell is highlighted as a valid target
+    public boolean isHighlighted() {
+        return highlighted;
+    }
+
+    // Turns target highlighting on or off
+    public void setHighlighted(boolean highlighted) {
+        this.highlighted = highlighted;
+    }
+
     public void addAdj(BoardCell cell) {
         adjList.add(cell);
     }
@@ -138,88 +153,41 @@ public class BoardCell {
         adjList.clear();
     }
 
+    // Draws a cell using a square cell size
     public void draw(Graphics g, int cellSize) {
-        int x = col * cellSize;
-        int y = row * cellSize;
-
-        if (isWalkway()) {
-            g.setColor(Color.YELLOW);
-            g.fillRect(x, y, cellSize, cellSize);
-            g.setColor(Color.BLACK);
-            g.drawRect(x, y, cellSize, cellSize);
-        } else if (isRoom()) {
-            g.setColor(Color.LIGHT_GRAY);
-            g.fillRect(x, y, cellSize, cellSize);
-        } else {
-            g.setColor(Color.BLACK);
-            g.fillRect(x, y, cellSize, cellSize);
-        }
-    }
-
-    public void drawDoor(Graphics g, int cellSize) {
-        if (!isDoorway()) {
-            return;
-        }
 
         int x = col * cellSize;
         int y = row * cellSize;
-        int thickness = Math.max(cellSize / 5, 2);
 
-        g.setColor(Color.BLUE);
-        switch (doorDirection) {
-            case UP:
-                g.fillRect(x, y, cellSize, thickness);
-                break;
-            case DOWN:
-                g.fillRect(x, y + cellSize - thickness, cellSize, thickness);
-                break;
-            case LEFT:
-                g.fillRect(x, y, thickness, cellSize);
-                break;
-            case RIGHT:
-                g.fillRect(x + cellSize - thickness, y, thickness, cellSize);
-                break;
-            default:
-                break;
-        }
+        drawCellBackground(g, x, y, cellSize, cellSize);
+
     }
 
+    // Draws a cell using separate width and height
     public void draw(Graphics g, int cWidth, int cHeight) {
 
         int x = col * cWidth;
         int y = row * cHeight;
 
-        //new color for walkways :D
-        Color lightBlue = new Color(93, 203, 255);
+        drawCellBackground(g, x, y, cWidth, cHeight);
 
-        //background color based on cell type
-        if (isWalkway()) {
-            g.setColor(lightBlue);
-        } else if (initial == 'X') {
-            g.setColor(Color.BLACK);
-        } else {
-            g.setColor(Color.LIGHT_GRAY);
-        }
-
-        g.fillRect(x, y, cWidth, cHeight);
-
-        //black border around cell
-        g.setColor(Color.BLACK);
-        g.drawRect(x, y, cWidth, cHeight);
-
-        //blue door indicator
+        // Draw door indicators
         if (isDoorway()) {
+
             Graphics2D g2 = (Graphics2D) g;
+
             g2.setColor(Color.BLUE);
             g2.setStroke(new BasicStroke(4));
 
             switch (doorDirection) {
+
                 case UP:
                     g2.drawLine(x, y, x + cWidth, y);
                     break;
 
                 case DOWN:
-                    g2.drawLine(x, y + cHeight, x + cWidth, y + cHeight);
+                    g2.drawLine(x, y + cHeight,
+                            x + cWidth, y + cHeight);
                     break;
 
                 case LEFT:
@@ -227,14 +195,79 @@ public class BoardCell {
                     break;
 
                 case RIGHT:
-                    g2.drawLine(x + cWidth, y, x + cWidth, y + cHeight);
+                    g2.drawLine(x + cWidth, y,
+                            x + cWidth, y + cHeight);
                     break;
 
                 default:
                     break;
             }
-            //reset drawing thickness
+
+            // Reset drawing thickness
             g2.setStroke(new BasicStroke(1));
+        }
+    }
+
+    // Draws the background, border, and highlighting
+    private void drawCellBackground(
+            Graphics g, int x, int y, int width, int height) {
+
+        Color lightBlue = new Color(93, 203, 255);
+
+        // Background color based on cell type
+        if (highlighted) {
+            g.setColor(Color.GREEN);
+        } else if (isWalkway()) {
+            g.setColor(lightBlue);
+        } else if (initial == 'X') {
+            g.setColor(Color.BLACK);
+        } else {
+            g.setColor(Color.LIGHT_GRAY);
+        }
+
+        g.fillRect(x, y, width, height);
+
+        // Black border around cell
+        g.setColor(Color.BLACK);
+        g.drawRect(x, y, width, height);
+    }
+
+    // Draws the door using a square cell size
+    public void drawDoor(Graphics g, int cellSize) {
+
+        if (!isDoorway()) {
+            return;
+        }
+
+        int x = col * cellSize;
+        int y = row * cellSize;
+
+        int thickness = Math.max(cellSize / 5, 2);
+
+        g.setColor(Color.BLUE);
+
+        switch (doorDirection) {
+
+            case UP:
+                g.fillRect(x, y, cellSize, thickness);
+                break;
+
+            case DOWN:
+                g.fillRect(x, y + cellSize - thickness,
+                        cellSize, thickness);
+                break;
+
+            case LEFT:
+                g.fillRect(x, y, thickness, cellSize);
+                break;
+
+            case RIGHT:
+                g.fillRect(x + cellSize - thickness, y,
+                        thickness, cellSize);
+                break;
+
+            default:
+                break;
         }
     }
 }
